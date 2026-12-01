@@ -36,6 +36,7 @@ def get_creatoriq_credentials() -> tuple[str, str, str]:
         _session_api_key()
         or toml.get("api_key", "")
         or os.environ.get("CREATORIQ_API_KEY", "")
+        or os.environ.get("Uploading", "")
         or ""
     ).strip()
     org_name = str(toml.get("org_name", "") or os.environ.get("CREATORIQ_ORG_NAME", "") or "").strip()
@@ -92,7 +93,9 @@ def config_sources() -> dict[str, bool]:
             str(toml.get("api_key", "") or "").strip()
             and str(toml.get("api_key", "")).strip() not in {"your_api_key_here", "PASTE_YOUR_API_KEY_HERE"}
         ),
-        "env_api_key": bool(os.environ.get("CREATORIQ_API_KEY", "").strip()),
+        "env_api_key": bool(
+            os.environ.get("CREATORIQ_API_KEY", "").strip() or os.environ.get("Uploading", "").strip()
+        ),
         "secrets_file_campaigns": bool(
             str(toml.get("campaign_id_1", "") or "").strip() and str(toml.get("campaign_id_2", "") or "").strip()
         ),
