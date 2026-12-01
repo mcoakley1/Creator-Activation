@@ -120,6 +120,17 @@ class CreatorIQClient:
         payload = self._request("GET", "/api/v1/campaigns")
         return self._extract_items(payload, "Campaigns", "campaigns", "CampaignCollection")
 
+    def get_campaign(self, campaign_id: int | str) -> dict[str, Any]:
+        """Fetch a single campaign by id (no full catalog list)."""
+        payload = self._request("GET", f"/api/v1/campaign/{campaign_id}")
+        if isinstance(payload, dict):
+            for key in ("Campaign", "campaign", "data"):
+                value = payload.get(key)
+                if isinstance(value, dict):
+                    return value
+            return payload
+        return {}
+
     def get_campaign_publishers(self, campaign_id: int | str) -> list[dict[str, Any]]:
         payload = self._request("GET", f"/api/v1/campaign/{campaign_id}/publishers")
         return self._extract_items(payload, "Publishers", "publishers", "PublisherCollection")
@@ -190,15 +201,28 @@ class CreatorIQClient:
             for row in self.get_conversions({"campaignId": campaign_id})
             if isinstance(row, dict)
         ]
-        if not conversions:
-            conversions = [
-                row
-                for row in self.get_conversions()
-                if str(row.get("CampaignId") or row.get("campaignId") or "") == str(campaign_id)
-                or str(row.get("PublisherId") or row.get("publisherId") or "") in publisher_ids
-            ]
 
         return publishers, posts, conversions
+
+    def load_dual_campaigns(
+        self,
+        campaign_id_1: int | str,
+        campaign_id_2: int | str,
+    ) -> list[tuple[str, str, list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]]:
+        """Load publishers, posts, and conversions for exactly two campaigns."""
+        bundles: list[tuple[str, str, list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]] = []
+        for campaign_id in (campaign_id_1, campaign_id_2):
+            publishers, posts, conversions = self.load_campaign_qualification_data(campaign_id)
+            campaign = self.get_campaign(campaign_id)
+            name = (
+                campaign.get("CampaignName")
+                or campaign.get("campaignName")
+                or campaign.get("name")
+                or campaign.get("Name")
+                or f"Campaign {campaign_id}"
+            )
+            bundles.append((str(campaign_id), str(name), publishers, posts, conversions))
+        return bundles
 
     def get_partner(self, partner_id: int | str) -> dict[str, Any]:
         payload = self._request("GET", f"/api/v1/partner/{partner_id}")

@@ -11,7 +11,13 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from src.api.client import CreatorIQAPIError, CreatorIQClient
-from src.config import credentials_configured, get_creatoriq_credentials, get_default_campaign_ids
+from src.config import (
+    campaigns_configured,
+    credentials_configured,
+    get_campaign_display_names,
+    get_creatoriq_credentials,
+    get_default_campaign_ids,
+)
 from src.data.qualification_demo import generate_dual_campaign_demo_data
 from src.metrics.activation import get_quarter_date_range, quarter_label
 from src.metrics.qualification import (
@@ -46,27 +52,22 @@ def _campaign_name(campaign: dict[str, Any]) -> tuple[str, str]:
 
 
 @st.cache_data(show_spinner=False, ttl=300)
-def load_live_campaigns(api_key: str, org_name: str) -> list[dict[str, Any]]:
-    client = CreatorIQClient(api_key=api_key, org_name=org_name or None)
-    return client.get_campaigns()
-
-
-@st.cache_data(show_spinner=False, ttl=300)
 def load_live_dual_campaign_data(
     api_key: str,
     org_name: str,
     campaign_id_1: str,
     campaign_id_2: str,
+    display_name_1: str,
+    display_name_2: str,
 ) -> list[tuple[str, str, list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]]:
     client = CreatorIQClient(api_key=api_key, org_name=org_name or None)
-    bundles: list[tuple[str, str, list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]] = []
-    campaigns = {cid: cname for cid, cname in ( _campaign_name(row) for row in client.get_campaigns())}
-
-    for campaign_id in (campaign_id_1, campaign_id_2):
-        publishers, posts, conversions = client.load_campaign_qualification_data(campaign_id)
-        name = campaigns.get(campaign_id, f"Campaign {campaign_id}")
-        bundles.append((campaign_id, name, publishers, posts, conversions))
-    return bundles
+    bundles = client.load_dual_campaigns(campaign_id_1, campaign_id_2)
+    labels = {campaign_id_1: display_name_1, campaign_id_2: display_name_2}
+    relabeled: list[tuple[str, str, list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]] = []
+    for campaign_id, name, publishers, posts, conversions in bundles:
+        display = labels.get(campaign_id) or name
+        relabeled.append((campaign_id, display, publishers, posts, conversions))
+    return relabeled
 
 
 @st.cache_data(show_spinner=False)
@@ -163,38 +164,30 @@ def render_sidebar(campaign_rows: list[dict[str, Any]]) -> dict[str, Any]:
         index=((date.today().month - 1) // 3),
     )
 
-    campaign_options: dict[str, str] = {}
-    for campaign in campaign_rows:
-        cid, name = _campaign_name(campaign)
-        if cid:
-            campaign_options[f"{name} ({cid})"] = cid
-
-    if len(campaign_options) < 2 and not use_demo:
-        st.sidebar.info("Load live campaigns by turning off demo mode with valid API credentials.")
-
-    option_keys = list(campaign_options.keys())
+    display_1, display_2 = get_campaign_display_names()
     campaign_id_1 = default_1
     campaign_id_2 = default_2
 
-    if len(option_keys) >= 2:
-        idx_1 = next((i for i, key in enumerate(option_keys) if campaign_options[key] == default_1), 0)
-        idx_2 = next(
-            (i for i, key in enumerate(option_keys) if campaign_options[key] == default_2),
-            1 if len(option_keys) > 1 else 0,
-        )
-        selected_1 = st.sidebar.selectbox("Campaign 1", options=option_keys, index=min(idx_1, len(option_keys) - 1))
-        remaining = [key for key in option_keys if key != selected_1] or option_keys
-        idx_2_in_remaining = next(
-            (i for i, key in enumerate(remaining) if campaign_options[key] == default_2),
-            min(1, len(remaining) - 1),
-        )
-        selected_2 = st.sidebar.selectbox(
-            "Campaign 2",
-            options=remaining,
-            index=min(idx_2_in_remaining, len(remaining) - 1),
-        )
-        campaign_id_1 = campaign_options[selected_1]
-        campaign_id_2 = campaign_options[selected_2]
+    if use_demo:
+        campaign_options: dict[str, str] = {}
+        for campaign in campaign_rows:
+            cid, name = _campaign_name(campaign)
+            if cid:
+                campaign_options[f"{name} ({cid})"] = cid
+        option_keys = list(campaign_options.keys())
+        if len(option_keys) >= 2:
+            selected_1 = st.sidebar.selectbox("Campaign 1", options=option_keys, index=0)
+            remaining = [key for key in option_keys if key != selected_1] or option_keys
+            selected_2 = st.sidebar.selectbox("Campaign 2", options=remaining, index=0)
+            campaign_id_1 = campaign_options[selected_1]
+            campaign_id_2 = campaign_options[selected_2]
+    else:
+        if campaigns_configured():
+            st.sidebar.caption("**Locked campaigns** (from secrets — no catalog lookup)")
+            st.sidebar.text(f"Campaign 1: {display_1 or '…'} ({campaign_id_1})")
+            st.sidebar.text(f"Campaign 2: {display_2 or '…'} ({campaign_id_2})")
+        else:
+            st.sidebar.error("Set `campaign_id_1` and `campaign_id_2` in `.streamlit/secrets.toml`.")
 
     st.sidebar.markdown("---")
     st.sidebar.markdown(
@@ -243,10 +236,13 @@ def main() -> None:
     )
 
     bundles: list[tuple[str, str, list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]] = []
-    campaign_rows = demo_campaign_rows
 
     if settings["use_demo"]:
-        bundles = demo_bundles
+        bundles = [
+            row
+            for row in demo_bundles
+            if row[0] in {settings["campaign_id_1"], settings["campaign_id_2"]}
+        ] or demo_bundles
         st.info(
             "Demo mode is on with two sample campaigns (~160 creators). "
             "Configure `.streamlit/secrets.toml` and turn off demo mode for live CreatorIQ data."
@@ -256,18 +252,23 @@ def main() -> None:
             st.warning("CreatorIQ credentials are not configured. Enable demo mode or add secrets.")
             st.stop()
 
-        if not settings["campaign_id_1"] or not settings["campaign_id_2"]:
-            st.error("Select two campaigns in the sidebar, or set `campaign_id_1` and `campaign_id_2` in secrets.")
+        if not campaigns_configured():
+            st.error(
+                "Set `campaign_id_1` and `campaign_id_2` in `.streamlit/secrets.toml`. "
+                "Live mode only loads those two campaigns."
+            )
             st.stop()
 
         try:
-            with st.spinner("Loading campaign publishers, posts, and conversions…"):
-                campaign_rows = load_live_campaigns(settings["api_key"], settings["org_name"])
+            display_1, display_2 = get_campaign_display_names()
+            with st.spinner("Loading only your two campaigns (publishers, activity, conversions)…"):
                 bundles = load_live_dual_campaign_data(
                     settings["api_key"],
                     settings["org_name"],
                     settings["campaign_id_1"],
                     settings["campaign_id_2"],
+                    display_1,
+                    display_2,
                 )
         except CreatorIQAPIError as exc:
             st.error(f"CreatorIQ API error: {exc}")
@@ -400,11 +401,11 @@ def main() -> None:
     with st.expander("Qualification definitions & data sources"):
         st.markdown(
             """
-            **CreatorIQ endpoints**
-            - `GET /api/v1/campaigns`
-            - `GET /api/v1/campaign/{id}/publishers` — full creator roster per campaign (designed for 1,000+ creators)
-            - `GET /api/v1/campaign/{id}/activity` — campaign posts/activity in bulk (avoids per-creator post calls)
-            - `GET /api/v1/conversions` — sales/conversion counts per publisher
+            **CreatorIQ endpoints (live mode uses only your two campaign IDs)**
+            - `GET /api/v1/campaign/{id}` — campaign title
+            - `GET /api/v1/campaign/{id}/publishers` — creator roster per campaign
+            - `GET /api/v1/campaign/{id}/activity` — posts/activity in bulk
+            - `GET /api/v1/conversions?campaignId={id}` — sales for that campaign only
 
             **How each track is evaluated (per creator, within the selected quarter)**
             - *Always On Story ($100 FF)* — at least 10 posts, 10 posts with affiliate links, and 2 sales/conversions
