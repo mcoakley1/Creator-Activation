@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import date
+from pathlib import Path
 from typing import Any
 
 import pandas as pd
@@ -148,13 +149,25 @@ def render_sidebar(campaign_rows: list[dict[str, Any]]) -> dict[str, Any]:
     st.sidebar.header("Settings")
 
     if "demo_mode" not in st.session_state:
-        st.session_state.demo_mode = True
+        st.session_state.demo_mode = not credentials_configured()
+
+    if st.sidebar.button("Use live CreatorIQ data", type="primary", use_container_width=True):
+        st.session_state.demo_mode = False
+        st.rerun()
+
     use_demo = st.sidebar.toggle(
         "Demo mode",
         key="demo_mode",
         help="Sample two campaigns with ~160 creators",
     )
     api_key, org_name, base_url = get_creatoriq_credentials()
+
+    secrets_path = Path(__file__).resolve().parent / ".streamlit" / "secrets.toml"
+    if secrets_path.exists() and not credentials_configured():
+        st.sidebar.error(
+            "Found `.streamlit/secrets.toml` but no API key loaded. "
+            "Fix TOML syntax (only `[creatoriq]` has brackets; use `org_name = \"Wayfair\"` not `[org_name`)."
+        )
     default_1, default_2 = get_default_campaign_ids()
 
     if not use_demo:
@@ -268,9 +281,8 @@ def main() -> None:
             if row[0] in {settings["campaign_id_1"], settings["campaign_id_2"]}
         ] or demo_bundles
         st.info(
-            "Demo mode is on with two sample campaigns (~160 creators). "
-            "Turn off demo mode, then paste your API key in the sidebar (session only — not saved) "
-            "or use Streamlit Cloud Secrets when hosted."
+            "Demo mode is on (~160 sample creators). "
+            "Click **Use live CreatorIQ data** in the sidebar, or turn **Demo mode** off."
         )
     else:
         if not credentials_configured():
