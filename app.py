@@ -157,7 +157,7 @@ def render_sidebar(campaign_rows: list[dict[str, Any]]) -> dict[str, Any]:
             else:
                 st.sidebar.success("API key and campaigns loaded from Terminal environment variables.")
         elif credentials_configured():
-            st.sidebar.warning("API key OK — add `campaign_id_1` and `campaign_id_2` in secrets or env vars.")
+            st.sidebar.success("API key OK — using default campaigns 3014175 and 3012397.")
         else:
             st.sidebar.warning(
                 "No API key found. Use `.streamlit/secrets.toml` **or** set `CREATORIQ_API_KEY` in Terminal before `streamlit run`."

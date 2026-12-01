@@ -6,6 +6,10 @@ import os
 
 import streamlit as st
 
+# Dashboard scope — only these two campaigns (change here if IDs change)
+DEFAULT_CAMPAIGN_ID_1 = "3014175"
+DEFAULT_CAMPAIGN_ID_2 = "3012397"
+
 
 def _creatoriq_toml() -> dict:
     try:
@@ -31,10 +35,18 @@ def credentials_configured() -> bool:
 
 
 def get_default_campaign_ids() -> tuple[str, str]:
-    """Fixed campaign ids (secrets.toml or environment)."""
+    """Campaign ids from secrets/env, else built-in defaults for this dashboard."""
     toml = _creatoriq_toml()
-    first = str(toml.get("campaign_id_1", "") or os.environ.get("CREATORIQ_CAMPAIGN_ID_1", "") or "").strip()
-    second = str(toml.get("campaign_id_2", "") or os.environ.get("CREATORIQ_CAMPAIGN_ID_2", "") or "").strip()
+    first = str(
+        toml.get("campaign_id_1", "")
+        or os.environ.get("CREATORIQ_CAMPAIGN_ID_1", "")
+        or DEFAULT_CAMPAIGN_ID_1
+    ).strip()
+    second = str(
+        toml.get("campaign_id_2", "")
+        or os.environ.get("CREATORIQ_CAMPAIGN_ID_2", "")
+        or DEFAULT_CAMPAIGN_ID_2
+    ).strip()
     return first, second
 
 
