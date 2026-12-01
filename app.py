@@ -261,7 +261,8 @@ def main() -> None:
         ] or demo_bundles
         st.info(
             "Demo mode is on with two sample campaigns (~160 creators). "
-            "Configure `.streamlit/secrets.toml` and turn off demo mode for live CreatorIQ data."
+            "Turn off demo mode, then paste your API key in the sidebar (session only — not saved) "
+            "or use Streamlit Cloud Secrets when hosted."
         )
     else:
         if not credentials_configured():
