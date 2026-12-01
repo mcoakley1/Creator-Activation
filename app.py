@@ -146,7 +146,12 @@ def _campaign_split_chart(records: list[dict[str, Any]]) -> go.Figure:
 def render_sidebar(campaign_rows: list[dict[str, Any]]) -> dict[str, Any]:
     st.sidebar.header("Settings")
 
-    use_demo = st.sidebar.toggle("Demo mode", value=True, help="Sample two campaigns with ~160 creators")
+    use_demo = st.sidebar.toggle(
+        "Demo mode",
+        value=st.session_state.get("demo_mode", True),
+        key="demo_mode",
+        help="Sample two campaigns with ~160 creators",
+    )
     api_key, org_name = get_creatoriq_credentials()
     default_1, default_2 = get_default_campaign_ids()
 
@@ -203,7 +208,7 @@ def render_sidebar(campaign_rows: list[dict[str, Any]]) -> dict[str, Any]:
             st.sidebar.text(f"Campaign 1: {display_1 or '…'} ({campaign_id_1})")
             st.sidebar.text(f"Campaign 2: {display_2 or '…'} ({campaign_id_2})")
         else:
-            st.sidebar.error("Set `campaign_id_1` and `campaign_id_2` in `.streamlit/secrets.toml`.")
+            st.sidebar.caption("Campaigns **3014175** and **3012397** (fixed for this dashboard).")
 
     st.sidebar.markdown("---")
     st.sidebar.markdown(
@@ -266,7 +271,10 @@ def main() -> None:
         )
     else:
         if not credentials_configured():
-            st.warning("CreatorIQ credentials are not configured. Enable demo mode or add secrets.")
+            st.warning(
+                "Live mode is on. Paste your API key in the **sidebar** under "
+                "*Paste API key (session only — not saved)*, then click outside that box to refresh."
+            )
             st.stop()
 
         if not campaigns_configured():
