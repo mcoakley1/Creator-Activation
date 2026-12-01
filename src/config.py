@@ -21,10 +21,22 @@ def _creatoriq_toml() -> dict:
     return {}
 
 
+def _session_api_key() -> str:
+    try:
+        return str(st.session_state.get("creatoriq_api_key", "") or "").strip()
+    except (AttributeError, RuntimeError):
+        return ""
+
+
 def get_creatoriq_credentials() -> tuple[str, str]:
-    """Return API key and org name from secrets.toml or environment."""
+    """API key: session (typed in UI) > secrets.toml > environment. Never logged."""
     toml = _creatoriq_toml()
-    api_key = str(toml.get("api_key", "") or os.environ.get("CREATORIQ_API_KEY", "") or "").strip()
+    api_key = str(
+        _session_api_key()
+        or toml.get("api_key", "")
+        or os.environ.get("CREATORIQ_API_KEY", "")
+        or ""
+    ).strip()
     org_name = str(toml.get("org_name", "") or os.environ.get("CREATORIQ_ORG_NAME", "") or "").strip()
     return api_key, org_name
 
@@ -32,6 +44,10 @@ def get_creatoriq_credentials() -> tuple[str, str]:
 def credentials_configured() -> bool:
     api_key, _ = get_creatoriq_credentials()
     return bool(api_key and api_key not in {"your_api_key_here", "PASTE_YOUR_API_KEY_HERE"})
+
+
+def using_session_api_key() -> bool:
+    return bool(_session_api_key())
 
 
 def get_default_campaign_ids() -> tuple[str, str]:

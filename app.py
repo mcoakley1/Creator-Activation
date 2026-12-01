@@ -18,6 +18,7 @@ from src.config import (
     get_campaign_display_names,
     get_creatoriq_credentials,
     get_default_campaign_ids,
+    using_session_api_key,
 )
 from src.data.qualification_demo import generate_dual_campaign_demo_data
 from src.metrics.activation import get_quarter_date_range, quarter_label
@@ -157,10 +158,18 @@ def render_sidebar(campaign_rows: list[dict[str, Any]]) -> dict[str, Any]:
             else:
                 st.sidebar.success("API key and campaigns loaded from Terminal environment variables.")
         elif credentials_configured():
-            st.sidebar.success("API key OK — using default campaigns 3014175 and 3012397.")
+            if using_session_api_key():
+                st.sidebar.success("API key entered this session only (not saved to disk).")
+            else:
+                st.sidebar.success("API key loaded — campaigns 3014175 and 3012397.")
         else:
-            st.sidebar.warning(
-                "No API key found. Use `.streamlit/secrets.toml` **or** set `CREATORIQ_API_KEY` in Terminal before `streamlit run`."
+            st.sidebar.markdown("**CreatorIQ API key**")
+            st.sidebar.caption("Optional: use hosted Secrets on Streamlit Cloud instead of any local file.")
+            st.sidebar.text_input(
+                "Paste API key (session only — not saved)",
+                type="password",
+                key="creatoriq_api_key",
+                help="Key stays in memory for this browser session and is not written to secrets.toml.",
             )
 
     year = st.sidebar.selectbox("Year", options=list(range(CURRENT_YEAR - 2, CURRENT_YEAR + 2)), index=2)
