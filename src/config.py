@@ -33,6 +33,23 @@ def _load_toml_file() -> dict:
     return {}
 
 
+def secrets_diagnostics() -> dict[str, str | bool]:
+    path = _secrets_file_path()
+    text = ""
+    if path.is_file():
+        try:
+            text = path.read_text(encoding="utf-8")
+        except OSError:
+            text = ""
+    return {
+        "path": str(path),
+        "exists": path.is_file(),
+        "has_api_key_line": 'api_key = "' in text and 'api_key = ""' not in text,
+        "has_base_url": "apis.creatoriq.com" in text,
+        "toml_valid": bool(_load_toml_file()) if path.is_file() else False,
+    }
+
+
 def _creatoriq_toml() -> dict:
     try:
         section = st.secrets["creatoriq"]

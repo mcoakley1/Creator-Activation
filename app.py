@@ -19,6 +19,7 @@ from src.config import (
     get_campaign_display_names,
     get_creatoriq_credentials,
     get_default_campaign_ids,
+    secrets_diagnostics,
     using_session_api_key,
 )
 from src.data.qualification_demo import generate_dual_campaign_demo_data
@@ -162,11 +163,23 @@ def render_sidebar(campaign_rows: list[dict[str, Any]]) -> dict[str, Any]:
     )
     api_key, org_name, base_url = get_creatoriq_credentials()
 
-    secrets_path = Path(__file__).resolve().parent / ".streamlit" / "secrets.toml"
-    if secrets_path.exists() and not credentials_configured():
+    diag = secrets_diagnostics()
+    if diag.get("exists") and not credentials_configured():
         st.sidebar.error(
-            "Found `.streamlit/secrets.toml` but no API key loaded. "
-            "Fix TOML syntax (only `[creatoriq]` has brackets; use `org_name = \"Wayfair\"` not `[org_name`)."
+            "Secrets file found but API key not loaded. Fix the file shown below and refresh the page."
+        )
+        st.sidebar.code(str(diag.get("path", "")), language=None)
+        st.sidebar.caption(
+            f"File exists: {diag.get('exists')} · Valid TOML: {diag.get('toml_valid')} · "
+            f"Has api_key line: {diag.get('has_api_key_line')} · Has CRM base_url: {diag.get('has_base_url')}"
+        )
+        st.sidebar.markdown(
+            "Expected contents:\n"
+            "```toml\n[creatoriq]\n"
+            'api_key = "..."\n'
+            'base_url = "https://apis.creatoriq.com"\n'
+            'org_name = "Wayfair"\n'
+            "```"
         )
     default_1, default_2 = get_default_campaign_ids()
 
