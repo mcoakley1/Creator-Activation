@@ -9,6 +9,7 @@ import streamlit as st
 # Dashboard scope — only these two campaigns (change here if IDs change)
 DEFAULT_CAMPAIGN_ID_1 = "3014175"
 DEFAULT_CAMPAIGN_ID_2 = "3012397"
+DEFAULT_BASE_URL = "https://api.creatoriq.com"
 
 
 def _creatoriq_toml() -> dict:
@@ -28,8 +29,8 @@ def _session_api_key() -> str:
         return ""
 
 
-def get_creatoriq_credentials() -> tuple[str, str]:
-    """API key: session (typed in UI) > secrets.toml > environment. Never logged."""
+def get_creatoriq_credentials() -> tuple[str, str, str]:
+    """API key, org name, and base URL from session > secrets.toml > environment."""
     toml = _creatoriq_toml()
     api_key = str(
         _session_api_key()
@@ -38,11 +39,16 @@ def get_creatoriq_credentials() -> tuple[str, str]:
         or ""
     ).strip()
     org_name = str(toml.get("org_name", "") or os.environ.get("CREATORIQ_ORG_NAME", "") or "").strip()
-    return api_key, org_name
+    base_url = str(
+        toml.get("base_url", "")
+        or os.environ.get("CREATORIQ_BASE_URL", "")
+        or DEFAULT_BASE_URL
+    ).strip()
+    return api_key, org_name, base_url
 
 
 def credentials_configured() -> bool:
-    api_key, _ = get_creatoriq_credentials()
+    api_key, _, _ = get_creatoriq_credentials()
     return bool(api_key and api_key not in {"your_api_key_here", "PASTE_YOUR_API_KEY_HERE"})
 
 

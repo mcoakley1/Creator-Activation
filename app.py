@@ -57,12 +57,13 @@ def _campaign_name(campaign: dict[str, Any]) -> tuple[str, str]:
 def load_live_dual_campaign_data(
     api_key: str,
     org_name: str,
+    base_url: str,
     campaign_id_1: str,
     campaign_id_2: str,
     display_name_1: str,
     display_name_2: str,
 ) -> list[tuple[str, str, list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]]:
-    client = CreatorIQClient(api_key=api_key, org_name=org_name or None)
+    client = CreatorIQClient(api_key=api_key, org_name=org_name or None, base_url=base_url)
     bundles = client.load_dual_campaigns(campaign_id_1, campaign_id_2)
     labels = {campaign_id_1: display_name_1, campaign_id_2: display_name_2}
     relabeled: list[tuple[str, str, list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]] = []
@@ -146,13 +147,14 @@ def _campaign_split_chart(records: list[dict[str, Any]]) -> go.Figure:
 def render_sidebar(campaign_rows: list[dict[str, Any]]) -> dict[str, Any]:
     st.sidebar.header("Settings")
 
+    if "demo_mode" not in st.session_state:
+        st.session_state.demo_mode = True
     use_demo = st.sidebar.toggle(
         "Demo mode",
-        value=st.session_state.get("demo_mode", True),
         key="demo_mode",
         help="Sample two campaigns with ~160 creators",
     )
-    api_key, org_name = get_creatoriq_credentials()
+    api_key, org_name, base_url = get_creatoriq_credentials()
     default_1, default_2 = get_default_campaign_ids()
 
     if not use_demo:
@@ -224,6 +226,7 @@ def render_sidebar(campaign_rows: list[dict[str, Any]]) -> dict[str, Any]:
         "use_demo": use_demo,
         "api_key": api_key,
         "org_name": org_name,
+        "base_url": base_url,
         "year": year,
         "quarter": quarter,
         "campaign_id_1": campaign_id_1,
@@ -290,6 +293,7 @@ def main() -> None:
                 bundles = load_live_dual_campaign_data(
                     settings["api_key"],
                     settings["org_name"],
+                    settings["base_url"],
                     settings["campaign_id_1"],
                     settings["campaign_id_2"],
                     display_1,
