@@ -9,7 +9,7 @@ import streamlit as st
 # Dashboard scope — only these two campaigns (change here if IDs change)
 DEFAULT_CAMPAIGN_ID_1 = "3014175"
 DEFAULT_CAMPAIGN_ID_2 = "3012397"
-DEFAULT_BASE_URL = "https://api.creatoriq.com"
+DEFAULT_BASE_URL = "https://apis.creatoriq.com"
 
 
 def _creatoriq_toml() -> dict:

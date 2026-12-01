@@ -21,7 +21,7 @@ class CreatorIQAPIError(Exception):
 class CreatorIQClient:
     """Thin wrapper around the CreatorIQ Standard CRM / ExchangeIQ API."""
 
-    DEFAULT_BASE_URL = "https://api.creatoriq.com"
+    DEFAULT_BASE_URL = "https://apis.creatoriq.com"
 
     def __init__(
         self,
@@ -37,15 +37,32 @@ class CreatorIQClient:
         self.timeout = timeout
         self.max_retries = max_retries
         self._session = requests.Session()
+        auth_headers = (
+            {"x-api-key": api_key}
+            if self._use_crm_host(self.base_url)
+            else {"api-key": api_key}
+        )
         self._session.headers.update(
             {
-                "api-key": api_key,
+                **auth_headers,
                 "Accept": "application/json",
                 "Content-Type": "application/json",
             }
         )
         if org_name:
             self._session.headers["X-Organization"] = org_name
+
+    @staticmethod
+    def _use_crm_host(base_url: str) -> bool:
+        return "apis.creatoriq.com" in base_url.lower()
+
+    def _use_crm(self) -> bool:
+        return self._use_crm_host(self.base_url)
+
+    def _campaign_path(self, campaign_id: int | str, suffix: str = "") -> str:
+        if self._use_crm():
+            return f"/crm/v1/api/campaign/{campaign_id}{suffix}"
+        return f"/api/v1/campaign/{campaign_id}{suffix}"
 
     def _request(self, method: str, path: str, **kwargs: Any) -> Any:
         url = urljoin(self.base_url, path.lstrip("/"))
@@ -122,7 +139,7 @@ class CreatorIQClient:
 
     def get_campaign(self, campaign_id: int | str) -> dict[str, Any]:
         """Fetch a single campaign by id (no full catalog list)."""
-        payload = self._request("GET", f"/api/v1/campaign/{campaign_id}")
+        payload = self._request("GET", self._campaign_path(campaign_id))
         if isinstance(payload, dict):
             for key in ("Campaign", "campaign", "data"):
                 value = payload.get(key)
@@ -132,12 +149,66 @@ class CreatorIQClient:
         return {}
 
     def get_campaign_publishers(self, campaign_id: int | str) -> list[dict[str, Any]]:
-        payload = self._request("GET", f"/api/v1/campaign/{campaign_id}/publishers")
-        return self._extract_items(payload, "Publishers", "publishers", "PublisherCollection")
+        payload = self._request("GET", self._campaign_path(campaign_id, "/publishers"))
+        return self._extract_items(
+            payload,
+            "Publishers",
+            "publishers",
+            "PublisherCollection",
+            "CampaignPublishers",
+            "CampaignPublisher",
+        )
 
     def get_campaign_activity(self, campaign_id: int | str) -> list[dict[str, Any]]:
-        payload = self._request("GET", f"/api/v1/campaign/{campaign_id}/activity")
+        if self._use_crm():
+            for suffix in ("/activity", "/posts", "/content"):
+                try:
+                    payload = self._request("GET", self._campaign_path(campaign_id, suffix))
+                    items = self._extract_items(
+                        payload,
+                        "Activity",
+                        "activity",
+                        "Activities",
+                        "posts",
+                        "Posts",
+                        "Content",
+                        "content",
+                    )
+                    if items:
+                        return items
+                except CreatorIQAPIError as exc:
+                    if exc.status_code == 404:
+                        continue
+                    raise
+            return []
+        payload = self._request("GET", self._campaign_path(campaign_id, "/activity"))
         return self._extract_items(payload, "Activity", "activity", "Activities", "posts", "Posts")
+
+    def get_campaign_conversions(self, campaign_id: int | str) -> list[dict[str, Any]]:
+        if self._use_crm():
+            for suffix in ("/conversionsWithData", "/conversionMetrics", "/conversions"):
+                try:
+                    payload = self._request("GET", self._campaign_path(campaign_id, suffix))
+                    items = self._extract_items(
+                        payload,
+                        "Conversions",
+                        "conversions",
+                        "ConversionCollection",
+                        "ConversionMetrics",
+                        "conversionMetrics",
+                    )
+                    if items:
+                        return items
+                except CreatorIQAPIError as exc:
+                    if exc.status_code == 404:
+                        continue
+                    raise
+            return []
+        return [
+            row
+            for row in self.get_conversions({"campaignId": campaign_id})
+            if isinstance(row, dict)
+        ]
 
     def get_publishers(self) -> list[dict[str, Any]]:
         payload = self._request("GET", "/api/v1/publishers")
@@ -196,11 +267,7 @@ class CreatorIQClient:
         }
         publisher_ids.discard("")
 
-        conversions = [
-            row
-            for row in self.get_conversions({"campaignId": campaign_id})
-            if isinstance(row, dict)
-        ]
+        conversions = self.get_campaign_conversions(campaign_id)
 
         return publishers, posts, conversions
 
