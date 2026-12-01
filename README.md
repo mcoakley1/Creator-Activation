@@ -28,8 +28,8 @@ Configure secrets:
 [creatoriq]
 api_key = "your_actual_api_key"
 org_name = "your_organization_name"
-campaign_id_1 = "1234567"
-campaign_id_2 = "7654321"
+campaign_id_1 = "3014175"
+campaign_id_2 = "3012397"
 ```
 
 Turn off **Demo mode** in the sidebar to load live data, then choose the two campaigns (or rely on `campaign_id_1` / `campaign_id_2`).
