@@ -19,3 +19,14 @@ def get_creatoriq_credentials() -> tuple[str, str]:
 def credentials_configured() -> bool:
     api_key, _ = get_creatoriq_credentials()
     return bool(api_key and api_key != "your_api_key_here")
+
+
+def get_default_campaign_ids() -> tuple[str, str]:
+    """Optional fixed campaign ids from Streamlit secrets."""
+    try:
+        creatoriq = st.secrets["creatoriq"]
+        first = str(creatoriq.get("campaign_id_1", "") or "")
+        second = str(creatoriq.get("campaign_id_2", "") or "")
+        return first, second
+    except (KeyError, FileNotFoundError, AttributeError):
+        return "", ""

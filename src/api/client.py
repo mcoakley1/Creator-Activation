@@ -154,6 +154,52 @@ class CreatorIQClient:
         payload = self._request("GET", "/api/v1/conversions", params=params or {})
         return self._extract_items(payload, "Conversions", "conversions", "ConversionCollection")
 
+    def load_campaign_qualification_data(
+        self,
+        campaign_id: int | str,
+    ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
+        """Publishers, posts, and conversions for one campaign (activity-first for scale)."""
+        publishers = self.get_campaign_publishers(campaign_id)
+        activity = self.get_campaign_activity(campaign_id)
+        post_keys = {
+            "Post",
+            "PostId",
+            "postId",
+            "PostType",
+            "postType",
+            "DateSubmitted",
+            "dateSubmitted",
+        }
+        posts = [item for item in activity if post_keys.intersection(item.keys())] or activity
+
+        publisher_ids = {
+            str(
+                item.get("PublisherId")
+                or item.get("publisherId")
+                or item.get("publisher_id")
+                or item.get("Id")
+                or item.get("id")
+                or ""
+            )
+            for item in publishers
+        }
+        publisher_ids.discard("")
+
+        conversions = [
+            row
+            for row in self.get_conversions({"campaignId": campaign_id})
+            if isinstance(row, dict)
+        ]
+        if not conversions:
+            conversions = [
+                row
+                for row in self.get_conversions()
+                if str(row.get("CampaignId") or row.get("campaignId") or "") == str(campaign_id)
+                or str(row.get("PublisherId") or row.get("publisherId") or "") in publisher_ids
+            ]
+
+        return publishers, posts, conversions
+
     def get_partner(self, partner_id: int | str) -> dict[str, Any]:
         payload = self._request("GET", f"/api/v1/partner/{partner_id}")
         if isinstance(payload, dict):

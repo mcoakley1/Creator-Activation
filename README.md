@@ -1,102 +1,64 @@
-# Creator Activation Dashboard
+# Campaign Qualification Dashboard
 
-A Streamlit dashboard for tracking quarterly creator program activation using the [CreatorIQ ExchangeIQ API](https://apidocs.creatoriq.com/).
+Streamlit dashboard for tracking **two CreatorIQ campaigns** and evaluating each creator against fixed reward qualification rules. The UI follows the same layout patterns as the [CreatorIQ ETL reference app](https://creatoriq-etl-4qpclxunlnyslk58ya9cnw.streamlit.app/): KPI cards, funnel and bar charts, filterable creator tables, and CSV export.
 
-## What it tracks
+Designed for **up to 1,000 creators** across both campaigns by loading posts in bulk from `GET /api/v1/campaign/{id}/activity` instead of per-creator post calls.
 
-For any selected quarter, the dashboard surfaces:
+## Qualification tracks
 
-- **Total creators** in the program
-- **Active vs. inactive** creators
-- **Posted** — creators who published content
-- **Linked** — creators with affiliate links or requirement-linked posts
-- **Clicked** — creators who drove link clicks
-- **Generated revenue** — creators with attributed sales or commissions
-- **Converted** — creators with recorded conversions
-- **Verified** creators
-
-It also includes an activation funnel, tier breakdown, monthly post activity chart, and a filterable creator detail table with CSV export.
+| Track | Requirement | Reward |
+| --- | --- | --- |
+| Always On Story | 10 posts + 10 links shared + 2 sales | $100 FF |
+| YouTube Short | YouTube Short with affiliate link | $50 gift card |
+| TikTok / Pinterest / IG | 1 in-feed post + 2 story frames + 3 linked posts (1 per post) | $50 gift card |
 
 ## Quick start
 
-### 1. Install dependencies
-
 ```bash
 pip install -r requirements.txt
-```
-
-### 2. Configure API credentials (optional)
-
-API keys are stored in **Streamlit secrets** — never in the app code.
-
-Copy the example secrets file and add your CreatorIQ credentials:
-
-```bash
 cp .streamlit/secrets.toml.example .streamlit/secrets.toml
+streamlit run app.py
 ```
 
-Edit `.streamlit/secrets.toml`:
+Configure secrets:
 
 ```toml
 [creatoriq]
 api_key = "your_actual_api_key"
 org_name = "your_organization_name"
+campaign_id_1 = "1234567"
+campaign_id_2 = "7654321"
 ```
 
-Obtain an API key from your CreatorIQ contact or email support@creatoriq.com.
-
-**Important:** `.streamlit/secrets.toml` is gitignored and should never be committed.
-
-For **Streamlit Community Cloud**, paste the same `[creatoriq]` block in your app's **Secrets** settings in the dashboard.
-
-### 3. Run the app
-
-```bash
-streamlit run app.py
-```
-
-Open the URL shown in your terminal (typically http://localhost:8501).
-
-## Demo mode
-
-Demo mode is enabled by default so you can explore the dashboard without API credentials. Add your API key to `.streamlit/secrets.toml`, then toggle demo mode off to load live CreatorIQ data.
+Turn off **Demo mode** in the sidebar to load live data, then choose the two campaigns (or rely on `campaign_id_1` / `campaign_id_2`).
 
 ## CreatorIQ API endpoints
 
-The app uses these ExchangeIQ / Standard CRM API endpoints:
-
 | Endpoint | Purpose |
-|----------|---------|
+| --- | --- |
 | `GET /api/v1/campaigns` | List campaigns |
-| `GET /api/v1/publishers` | Full creator roster |
-| `GET /api/v1/campaign/{id}/publishers` | Campaign-specific creators |
-| `GET /api/v1/campaign/{id}/activity` | Campaign posts and activity |
-| `GET /api/v1/publisher/{id}/posts` | Per-creator posts |
-| `GET /api/v1/conversions` | Revenue and conversion data |
+| `GET /api/v1/campaign/{id}/publishers` | Campaign creator roster |
+| `GET /api/v1/campaign/{id}/activity` | Campaign posts / activity (bulk) |
+| `GET /api/v1/conversions` | Sales and conversion counts |
 
-Authentication uses an `api-key` header. See the [CreatorIQ API docs](https://apidocs.creatoriq.com/) for full details.
-
-## Activation definitions
-
-A creator is considered **active** in a quarter if they did at least one of the following:
-
-- Published a post (`DateSubmitted` within the quarter)
-- Linked affiliate content (`LinkId`, `RequirementLinked`, or `PostLink`)
-- Drove link clicks (`LinkClicks`, `Clicks`)
-- Generated revenue or conversions (`Revenue`, `Commission`, `Conversions`)
-
-**Inactive** creators are enrolled in the program but had none of the above activity during the selected quarter.
+Authentication uses the `api-key` header.
 
 ## Project structure
 
 ```
-app.py                  # Streamlit entry point
+app.py
 src/
-  api/client.py         # CreatorIQ API client
-  metrics/activation.py # Quarterly activation calculations
-  data/mock_data.py     # Demo dataset
-requirements.txt
-.streamlit/secrets.toml.example
+  api/client.py
+  metrics/qualification.py   # Per-creator qualification logic
+  metrics/activation.py      # Shared date/quarter helpers
+  data/qualification_demo.py # Two-campaign demo dataset (~160 creators)
+tests/test_qualification.py
+```
+
+## Tests
+
+```bash
+python3 -m pytest tests/ -q
 ```
 
 ## License
