@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from pathlib import Path
 
 import streamlit as st
 
@@ -12,6 +13,26 @@ DEFAULT_CAMPAIGN_ID_2 = "3012397"
 DEFAULT_BASE_URL = "https://apis.creatoriq.com"
 
 
+def _secrets_file_path() -> Path:
+    return Path(__file__).resolve().parent.parent / ".streamlit" / "secrets.toml"
+
+
+def _load_toml_file() -> dict:
+    path = _secrets_file_path()
+    if not path.is_file():
+        return {}
+    try:
+        import tomllib
+
+        data = tomllib.loads(path.read_text(encoding="utf-8"))
+        section = data.get("creatoriq")
+        if isinstance(section, dict):
+            return dict(section)
+    except Exception:
+        pass
+    return {}
+
+
 def _creatoriq_toml() -> dict:
     try:
         section = st.secrets["creatoriq"]
@@ -19,7 +40,7 @@ def _creatoriq_toml() -> dict:
             return dict(section)
     except (KeyError, FileNotFoundError, AttributeError, TypeError):
         pass
-    return {}
+    return _load_toml_file()
 
 
 def _session_api_key() -> str:
