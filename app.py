@@ -366,11 +366,12 @@ def main() -> None:
             mask |= ~filtered["any_qualified"]
         filtered = filtered[mask]
 
+        sorted_filtered = filtered.sort_values(
+            ["any_qualified", "rewards_earned", "campaign_name"],
+            ascending=[False, False, True],
+        )
         st.dataframe(
-            filtered[display_cols].sort_values(
-                ["any_qualified", "rewards_earned", "campaign_name"],
-                ascending=[False, False, True],
-            ),
+            sorted_filtered[display_cols],
             use_container_width=True,
             hide_index=True,
         )
@@ -392,8 +393,9 @@ def main() -> None:
         with tab:
             campaign_records = [row for row in records if row["campaign_name"] == campaign_name]
             render_campaign_panel(campaign_records, campaign_name)
+            campaign_df = pd.DataFrame(campaign_records)
             st.dataframe(
-                pd.DataFrame(campaign_records)[display_cols].sort_values(["any_qualified", "publisher_name"], ascending=[False, True]),
+                campaign_df.sort_values(["any_qualified", "publisher_name"], ascending=[False, True])[display_cols],
                 use_container_width=True,
                 hide_index=True,
             )
