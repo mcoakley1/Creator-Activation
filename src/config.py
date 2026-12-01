@@ -1,35 +1,41 @@
-"""Load CreatorIQ credentials from Streamlit secrets."""
+"""Load CreatorIQ credentials from Streamlit secrets or environment variables."""
 
 from __future__ import annotations
+
+import os
 
 import streamlit as st
 
 
-def get_creatoriq_credentials() -> tuple[str, str]:
-    """Return API key and org name from st.secrets, or empty strings if not configured."""
+def _creatoriq_toml() -> dict:
     try:
-        creatoriq = st.secrets["creatoriq"]
-        api_key = str(creatoriq.get("api_key", "") or "")
-        org_name = str(creatoriq.get("org_name", "") or "")
-        return api_key, org_name
-    except (KeyError, FileNotFoundError, AttributeError):
-        return "", ""
+        section = st.secrets["creatoriq"]
+        if isinstance(section, dict):
+            return dict(section)
+    except (KeyError, FileNotFoundError, AttributeError, TypeError):
+        pass
+    return {}
+
+
+def get_creatoriq_credentials() -> tuple[str, str]:
+    """Return API key and org name from secrets.toml or environment."""
+    toml = _creatoriq_toml()
+    api_key = str(toml.get("api_key", "") or os.environ.get("CREATORIQ_API_KEY", "") or "").strip()
+    org_name = str(toml.get("org_name", "") or os.environ.get("CREATORIQ_ORG_NAME", "") or "").strip()
+    return api_key, org_name
 
 
 def credentials_configured() -> bool:
     api_key, _ = get_creatoriq_credentials()
-    return bool(api_key and api_key != "your_api_key_here")
+    return bool(api_key and api_key not in {"your_api_key_here", "PASTE_YOUR_API_KEY_HERE"})
 
 
 def get_default_campaign_ids() -> tuple[str, str]:
-    """Fixed campaign ids from Streamlit secrets (required for live mode)."""
-    try:
-        creatoriq = st.secrets["creatoriq"]
-        first = str(creatoriq.get("campaign_id_1", "") or "").strip()
-        second = str(creatoriq.get("campaign_id_2", "") or "").strip()
-        return first, second
-    except (KeyError, FileNotFoundError, AttributeError):
-        return "", ""
+    """Fixed campaign ids (secrets.toml or environment)."""
+    toml = _creatoriq_toml()
+    first = str(toml.get("campaign_id_1", "") or os.environ.get("CREATORIQ_CAMPAIGN_ID_1", "") or "").strip()
+    second = str(toml.get("campaign_id_2", "") or os.environ.get("CREATORIQ_CAMPAIGN_ID_2", "") or "").strip()
+    return first, second
 
 
 def campaigns_configured() -> bool:
@@ -38,11 +44,26 @@ def campaigns_configured() -> bool:
 
 
 def get_campaign_display_names() -> tuple[str, str]:
-    """Optional friendly labels when CreatorIQ campaign title is not needed in the UI."""
-    try:
-        creatoriq = st.secrets["creatoriq"]
-        name_1 = str(creatoriq.get("campaign_name_1", "") or "").strip()
-        name_2 = str(creatoriq.get("campaign_name_2", "") or "").strip()
-        return name_1, name_2
-    except (KeyError, FileNotFoundError, AttributeError):
-        return "", ""
+    toml = _creatoriq_toml()
+    name_1 = str(toml.get("campaign_name_1", "") or "").strip()
+    name_2 = str(toml.get("campaign_name_2", "") or "").strip()
+    return name_1, name_2
+
+
+def config_sources() -> dict[str, bool]:
+    """Which inputs are populated (for sidebar status, never exposes secrets)."""
+    toml = _creatoriq_toml()
+    return {
+        "secrets_file_api_key": bool(
+            str(toml.get("api_key", "") or "").strip()
+            and str(toml.get("api_key", "")).strip() not in {"your_api_key_here", "PASTE_YOUR_API_KEY_HERE"}
+        ),
+        "env_api_key": bool(os.environ.get("CREATORIQ_API_KEY", "").strip()),
+        "secrets_file_campaigns": bool(
+            str(toml.get("campaign_id_1", "") or "").strip() and str(toml.get("campaign_id_2", "") or "").strip()
+        ),
+        "env_campaigns": bool(
+            os.environ.get("CREATORIQ_CAMPAIGN_ID_1", "").strip()
+            and os.environ.get("CREATORIQ_CAMPAIGN_ID_2", "").strip()
+        ),
+    }

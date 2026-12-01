@@ -13,6 +13,7 @@ import streamlit as st
 from src.api.client import CreatorIQAPIError, CreatorIQClient
 from src.config import (
     campaigns_configured,
+    config_sources,
     credentials_configured,
     get_campaign_display_names,
     get_creatoriq_credentials,
@@ -149,11 +150,17 @@ def render_sidebar(campaign_rows: list[dict[str, Any]]) -> dict[str, Any]:
     default_1, default_2 = get_default_campaign_ids()
 
     if not use_demo:
-        if credentials_configured():
-            st.sidebar.success("CreatorIQ credentials loaded from secrets.")
+        sources = config_sources()
+        if credentials_configured() and campaigns_configured():
+            if sources["secrets_file_api_key"] or sources["secrets_file_campaigns"]:
+                st.sidebar.success("API key and campaigns loaded from `.streamlit/secrets.toml`.")
+            else:
+                st.sidebar.success("API key and campaigns loaded from Terminal environment variables.")
+        elif credentials_configured():
+            st.sidebar.warning("API key OK — add `campaign_id_1` and `campaign_id_2` in secrets or env vars.")
         else:
             st.sidebar.warning(
-                "Add your API key to `.streamlit/secrets.toml` (see `.streamlit/secrets.toml.example`)."
+                "No API key found. Use `.streamlit/secrets.toml` **or** set `CREATORIQ_API_KEY` in Terminal before `streamlit run`."
             )
 
     year = st.sidebar.selectbox("Year", options=list(range(CURRENT_YEAR - 2, CURRENT_YEAR + 2)), index=2)
